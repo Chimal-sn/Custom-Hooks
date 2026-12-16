@@ -1,17 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
-import { SendHorizontal, AlertCircle, Bot, User } from 'lucide-react';
+import { ArrowUp, AlertCircle } from 'lucide-react';
 import { useGlobal } from './context/global-context.jsx';
 import useOllamaHook from './api/useOllamaHook.js';
 import History from './History.jsx';
 
-function parseDeepSeekResponse(text) {
-  const thinkMatch = text.match(/<think>([\s\S]*?)(<\/think>|$)/);
-  if (!thinkMatch) {
-    return { thinking: '', answer: text };
-  }
-  const thinking = thinkMatch[1].trim();
-  const answer = text.replace(/<think>[\s\S]*?(<\/think>|$)/, '').trim();
-  return { thinking, answer };
+function stripThinkingTags(text) {
+  return text.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trim();
 }
 
 export default function App() {
@@ -68,120 +62,113 @@ export default function App() {
   };
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-gray-900 text-white">
+    <div className="flex h-screen w-screen overflow-hidden bg-[#FAF7F2] text-[#2C2520]">
       <History onNewChat={resetResponse} />
 
       <main className="flex flex-col flex-1 h-screen min-w-0">
-        <header className="px-6 py-3 border-b border-gray-800 bg-gray-900/80 flex items-center justify-between">
-          <h1 className="text-sm font-medium text-gray-300">
-            Chat con DeepSeek R1 (Ollama Local)
+        <header className="px-8 py-4 border-b border-[#E6DDD0] bg-[#FAF7F2]/90 flex items-center justify-between">
+          <h1 className="text-sm font-medium tracking-wide text-[#5C5046]">
+            Espacio de consultas
           </h1>
-          <span className="text-xs text-gray-500">
-            {loading ? 'Generando respuesta...' : 'Listo'}
-          </span>
+          <div className="flex items-center gap-2 text-xs text-[#8C7E70]">
+            <span
+              className={`w-2 h-2 rounded-full ${
+                loading ? 'bg-[#C87D4B] animate-pulse' : 'bg-[#6F8F72]'
+              }`}
+            />
+            <span>{loading ? 'Escribiendo...' : 'Disponible'}</span>
+          </div>
         </header>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-4 flex flex-col">
-          {messages.length === 0 ? (
-            <div className="flex-1 flex flex-col items-center justify-center text-center text-gray-400">
-              <Bot size={40} className="mb-3 text-blue-400" />
-              <p className="text-base font-medium text-gray-200">
-                ¿En qué te puedo ayudar hoy?
-              </p>
-              <p className="text-sm text-gray-500 mt-1">
-                Envía un mensaje para comenzar una conversación con deepseek-r1:1.5b
-              </p>
-            </div>
-          ) : (
-            messages.map((msg, index) => {
-              const isUser = msg.sender === 'user';
-              const { thinking, answer } = isUser
-                ? { thinking: '', answer: msg.text }
-                : parseDeepSeekResponse(msg.text);
+        <div className="flex-1 overflow-y-auto px-6 py-8">
+          <div className="max-w-3xl mx-auto flex flex-col space-y-5 min-h-full">
+            {messages.length === 0 ? (
+              <div className="flex-1 flex flex-col items-center justify-center text-center py-16">
+                <p className="text-2xl font-medium tracking-tight text-[#2C2520]">
+                  ¿Sobre qué quieres conversar hoy?
+                </p>
+                <p className="text-sm text-[#8C7E70] mt-2 max-w-md">
+                  Escribe tu consulta abajo para comenzar una nueva sesión y
+                  guardarla en tu historial cuando quieras.
+                </p>
+              </div>
+            ) : (
+              messages.map((msg, index) => {
+                const isUser = msg.sender === 'user';
+                const displayText = isUser
+                  ? msg.text
+                  : stripThinkingTags(msg.text);
 
-              return (
-                <div
-                  key={index}
-                  className={`flex gap-3 max-w-3xl ${
-                    isUser ? 'self-end flex-row-reverse' : 'self-start'
-                  }`}
-                >
+                return (
                   <div
-                    className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                      isUser ? 'bg-blue-600' : 'bg-gray-700'
+                    key={index}
+                    className={`flex flex-col max-w-[82%] ${
+                      isUser ? 'self-end items-end' : 'self-start items-start'
                     }`}
                   >
-                    {isUser ? <User size={16} /> : <Bot size={16} />}
-                  </div>
+                    <span className="text-[11px] font-medium text-[#9B8B7A] mb-1 px-1">
+                      {isUser ? 'Tú' : 'Respuesta'}
+                    </span>
 
-                  <div
-                    className={`px-4 py-2.5 rounded-xl text-sm whitespace-pre-wrap ${
-                      isUser
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-gray-800 text-gray-100 border border-gray-700'
-                    }`}
-                  >
-                    {!isUser && thinking && (
-                      <details className="mb-2 text-xs text-gray-400">
-                        <summary className="cursor-pointer select-none hover:text-gray-300">
-                          Razonamiento del modelo
-                        </summary>
-                        <p className="mt-1 pl-2 border-l border-gray-600 italic">
-                          {thinking}
-                        </p>
-                      </details>
-                    )}
-
-                    {answer ||
-                      (!isUser &&
-                        loading &&
-                        index === messages.length - 1 && (
-                          <span className="animate-pulse text-gray-400">
-                            Pensando...
-                          </span>
-                        ))}
+                    <div
+                      className={`px-4 py-3 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap ${
+                        isUser
+                          ? 'bg-[#B45A3C] text-[#FAF7F2] rounded-br-sm shadow-xs'
+                          : 'bg-white text-[#2C2520] border border-[#E6DDD0] rounded-bl-sm shadow-xs'
+                      }`}
+                    >
+                      {displayText ||
+                        (!isUser &&
+                          loading &&
+                          index === messages.length - 1 && (
+                            <span className="animate-pulse text-[#8C7E70]">
+                              Escribiendo...
+                            </span>
+                          ))}
+                    </div>
                   </div>
-                </div>
-              );
-            })
-          )}
-          <div ref={messagesEndRef} />
+                );
+              })
+            )}
+            <div ref={messagesEndRef} />
+          </div>
         </div>
 
         {error && (
-          <div className="mx-6 mb-2 p-3 rounded-lg bg-red-950/60 border border-red-800 text-red-300 text-sm flex items-center gap-2">
-            <AlertCircle size={16} className="shrink-0" />
-            <span>{error}</span>
+          <div className="mx-auto w-full max-w-3xl px-6 mb-2">
+            <div className="p-3 rounded-xl bg-[#FDF2F0] border border-[#EAC5BE] text-[#9E3A2F] text-sm flex items-center gap-2">
+              <AlertCircle size={16} className="shrink-0" />
+              <span>{error}</span>
+            </div>
           </div>
         )}
 
-        <form
-          onSubmit={onSubmit}
-          className="p-4 border-t border-gray-800 bg-gray-900"
-        >
-          <div className="flex items-center gap-2 max-w-4xl mx-auto">
-            <input
-              type="text"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Escribe un mensaje..."
-              disabled={loading}
-              className="flex-1 p-3 rounded-lg bg-gray-800 border border-gray-700 text-white placeholder-gray-400 focus:outline-none focus:border-blue-500 disabled:opacity-60"
-            />
-            <button
-              type="submit"
-              disabled={loading}
-              aria-label="Enviar mensaje"
-              className="p-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
-            >
-              <SendHorizontal size={20} />
-            </button>
+        <form onSubmit={onSubmit} className="px-6 pb-6 pt-2">
+          <div className="max-w-3xl mx-auto">
+            <div className="flex items-center gap-2 bg-white border border-[#DFD4C4] rounded-2xl p-2 shadow-xs focus-within:border-[#B45A3C] transition-colors">
+              <input
+                type="text"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Escribe tu mensaje..."
+                disabled={loading}
+                className="flex-1 px-3 py-2 bg-transparent text-sm text-[#2C2520] placeholder-[#9B8B7A] focus:outline-none disabled:opacity-60"
+              />
+              <button
+                type="submit"
+                disabled={loading}
+                aria-label="Enviar mensaje"
+                className="p-2.5 bg-[#B45A3C] hover:bg-[#9D4C31] disabled:opacity-45 text-[#FAF7F2] rounded-xl transition-colors cursor-pointer"
+              >
+                <ArrowUp size={18} />
+              </button>
+            </div>
+            {validationError && (
+              <p className="text-[#9E3A2F] text-xs mt-2 px-2">
+                {validationError}
+              </p>
+            )}
           </div>
-          {validationError && (
-            <p className="text-red-400 text-xs mt-1.5 max-w-4xl mx-auto">
-              {validationError}
-            </p>
-          )}
         </form>
       </main>
     </div>
